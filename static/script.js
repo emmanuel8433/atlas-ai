@@ -1,169 +1,579 @@
 
 
-const chatForm = document.getElementById("chatForm");
-const questionInput = document.getElementById("questionInput");
-const messages = document.getElementById("messages");
-const sendButton = document.getElementById("sendButton");
-const welcome = document.getElementById("welcome");
-const newChatButton = document.getElementById("newChat");
-const chatArea = document.getElementById("chatArea");
+"use strict";
 
-// Document upload elements
-const documentInput = document.getElementById("documentInput");
-const uploadButton = document.getElementById("uploadButton");
-const selectedDocument = document.getElementById("selectedDocument");
-const documentName = document.getElementById("documentName");
-const removeDocumentButton = document.getElementById("removeDocument");
+// ==================================================
+// ATLAS AI - FRONTEND APPLICATION
+// ==================================================
 
+// --------------------------------------------------
+// APPLICATION STATE
+// --------------------------------------------------
+
+let activeConversationId = null;
 let activeDocument = null;
-let uploading = false;
+let isSending = false;
+let isUploading = false;
 
-// ==========================================
-// RENDER CHAT MESSAGES
-// ==========================================
+// --------------------------------------------------
+// DOM ELEMENTS
+// --------------------------------------------------
 
-function addMessage(role, content) {
-    const message = document.createElement("div");
-    message.className = `message ${role}`;
+const elements = {
+    conversationList: document.getElementById("conversationList"),
+    conversationCount: document.getElementById("conversationCount"),
 
-    const avatar = document.createElement("div");
-    avatar.className = "message-avatar";
-    avatar.textContent = role === "user" ? "YOU" : "AI";
+    newChat: document.getElementById("newChat"),
 
-    const wrapper = document.createElement("div");
+    welcomeScreen: document.getElementById("welcomeScreen"),
+    chatArea: document.getElementById("chatArea"),
+    messages: document.getElementById("messages"),
 
-    const name = document.createElement("div");
-    name.className = "message-name";
-    name.textContent = role === "user" ? "You" : "Atlas AI";
+    chatForm: document.getElementById("chatForm"),
+    questionInput: document.getElementById("questionInput"),
+    sendButton: document.getElementById("sendButton"),
+    sendButtonText: document.getElementById("sendButtonText"),
+
+    documentInput: document.getElementById("documentInput"),
+    uploadButton: document.getElementById("uploadButton"),
+    selectedDocument: document.getElementById("selectedDocument"),
+    documentName: document.getElementById("documentName"),
+    removeDocument: document.getElementById("removeDocument"),
+
+    connectionStatus: document.getElementById("connectionStatus"),
+    connectionText: document.getElementById("connectionText"),
+
+    toastContainer: document.getElementById("toastContainer"),
+
+    menuButton: document.getElementById("menuButton"),
+    sidebarClose: document.getElementById("sidebarClose"),
+    sidebar: document.getElementById("sidebar")
+};
+
+// --------------------------------------------------
+// API HELPER
+// --------------------------------------------------
+
+async function apiRequest(url, options = {}) {
+
+    const response = await fetch(url, options);
+
+    let data;
+
+    try {
+        data = await response.json();
+    } catch {
+        data = {};
+    }
+
+    if (!response.ok) {
+        throw new Error(
+            data.detail || data.message || "Something went wrong."
+        );
+    }
+
+    return data;
+}
+
+// --------------------------------------------------
+// NOTIFICATIONS
+// --------------------------------------------------
+
+function showToast(message, type = "info") {
+
+    const toast = document.createElement("div");
+
+    toast.className = `toast toast-${type}`;
+    toast.textContent = message;
+
+    elements.toastContainer.appendChild(toast);
+
+    requestAnimationFrame(() => {
+        toast.classList.add("show");
+    });
+
+    setTimeout(() => {
+        toast.classList.remove("show");
+
+        setTimeout(() => {
+            toast.remove();
+        }, 300);
+
+    }, 3500);
+}
+
+// --------------------------------------------------
+// CONNECTION STATUS
+// --------------------------------------------------
+
+async function checkConnection() {
+
+    try {
+        await apiRequest("/health");
+
+        elements.connectionText.textContent = "Connected";
+
+        elements.connectionStatus.classList.remove("disconnected");
+        elements.connectionStatus.classList.add("connected");
+
+    } catch (error) {
+
+        elements.connectionText.textContent = "Disconnected";
+
+        elements.connectionStatus.classList.remove("connected");
+        elements.connectionStatus.classList.add("disconnected");
+
+        console.error("Atlas AI connection error:", error);
+    }
+}
+
+// --------------------------------------------------
+// CHAT DISPLAY
+// --------------------------------------------------
+
+function showWelcomeScreen() {
+
+    elements.welcomeScreen.hidden = false;
+    elements.chatArea.hidden = true;
+}
+
+function showChatScreen() {
+
+    elements.welcomeScreen.hidden = true;
+    elements.chatArea.hidden = false;
+}
+
+function scrollToBottom() {
+
+    requestAnimationFrame(() => {
+        elements.messages.scrollTop = elements.messages.scrollHeight;
+    });
+}
+
+// --------------------------------------------------
+// MESSAGE RENDERING
+// --------------------------------------------------
+
+function renderMessageContent(role, content) {
+
+    if (role === "user") {
+
+        const paragraph = document.createElement("p");
+        paragraph.textContent = content;
+
+        return paragraph;
+    }
 
     const messageContent = document.createElement("div");
-    messageContent.className = "message-content";
 
-    if (role === "assistant") {
-        renderMarkdown(messageContent, content);
+    messageContent.className = "markdown-content";
+
+    let html = content;
+
+    if (typeof marked !== "undefined") {
+        html = marked.parse(content);
+    } else {
+        html = `<p>${escapeHTML(content)}</p>`;
+    }
+
+    if (typeof DOMPurify !== "undefined") {
+        messageContent.innerHTML = DOMPurify.sanitize(html);
     } else {
         messageContent.textContent = content;
     }
 
-    wrapper.appendChild(name);
-    wrapper.appendChild(messageContent);
+    return messageContent;
+}
 
-    message.appendChild(avatar);
-    message.appendChild(wrapper);
+function escapeHTML(value) {
 
-    messages.appendChild(message);
+    return String(value).replace(/[&<>"']/g, character => ({
+        "&": "&amp;",
+        "<": "&lt;",
+        ">": "&gt;",
+        '"': "&quot;",
+        "'": "&#039;"
+    })[character]);
+}
+
+function addMessage(role, content) {
+
+    showChatScreen();
+
+    const message = document.createElement("div");
+
+    message.className = `message message-${role}`;
+
+    const avatar = document.createElement("div");
+
+    avatar.className = "message-avatar";
+
+    avatar.textContent = role === "assistant" ? "A" : "Y";
+
+    const body = document.createElement("div");
+
+    body.className = "message-body";
+
+    const heading = document.createElement("div");
+
+    heading.className = "message-heading";
+
+    heading.textContent = role === "assistant" ? "Atlas AI" : "You";
+
+    const contentContainer = document.createElement("div");
+
+    contentContainer.className = "message-content";
+
+    contentContainer.appendChild(
+        renderMessageContent(role, content)
+    );
+
+    body.append(heading, contentContainer);
+
+    message.append(avatar, body);
+
+    elements.messages.appendChild(message);
 
     scrollToBottom();
 
     return message;
 }
 
-// ==========================================
-// MARKDOWN RENDERING
-// ==========================================
+// --------------------------------------------------
+// TYPING INDICATOR
+// --------------------------------------------------
 
-function renderMarkdown(element, content) {
-    if (
-        typeof marked !== "undefined" &&
-        typeof DOMPurify !== "undefined"
-    ) {
-        element.innerHTML = DOMPurify.sanitize(
-            marked.parse(content || "")
-        );
-    } else {
-        element.textContent = content || "";
+function showTypingIndicator() {
+
+    const indicator = document.createElement("div");
+
+    indicator.className = "message message-assistant typing-message";
+    indicator.id = "typingIndicator";
+
+    indicator.innerHTML = `
+        <div class="message-avatar">A</div>
+
+        <div class="message-body">
+            <div class="message-heading">Atlas AI</div>
+
+            <div class="typing-indicator">
+                <span></span>
+                <span></span>
+                <span></span>
+            </div>
+        </div>
+    `;
+
+    elements.messages.appendChild(indicator);
+
+    scrollToBottom();
+}
+
+function removeTypingIndicator() {
+
+    const indicator = document.getElementById("typingIndicator");
+
+    if (indicator) {
+        indicator.remove();
     }
 }
 
-// ==========================================
-// SCROLL TO LATEST MESSAGE
-// ==========================================
+// --------------------------------------------------
+// CONVERSATION MANAGEMENT
+// --------------------------------------------------
 
-function scrollToBottom() {
-    chatArea.scrollTop = chatArea.scrollHeight;
+async function createConversation() {
+
+    const data = await apiRequest("/conversations", {
+        method: "POST"
+    });
+
+    activeConversationId = data.conversation.id;
+
+    await loadConversations();
+
+    return activeConversationId;
 }
 
-// ==========================================
-// DOCUMENT DISPLAY
-// ==========================================
+async function ensureConversation() {
 
-function showDocumentStatus(message) {
-    documentName.textContent = message;
-    selectedDocument.hidden = false;
+    if (activeConversationId) {
+        return activeConversationId;
+    }
+
+    return await createConversation();
 }
 
-function clearDocumentDisplay() {
-    selectedDocument.hidden = true;
-    documentName.textContent = "";
+// --------------------------------------------------
+// LOAD CONVERSATION LIST
+// --------------------------------------------------
+
+async function loadConversations() {
+
+    try {
+
+        const data = await apiRequest("/conversations");
+
+        const conversations = data.conversations || [];
+
+        elements.conversationList.innerHTML = "";
+
+        elements.conversationCount.textContent = conversations.length;
+
+        if (conversations.length === 0) {
+
+            const empty = document.createElement("div");
+
+            empty.className = "conversation-empty";
+            empty.textContent = "Your conversations will appear here.";
+
+            elements.conversationList.appendChild(empty);
+
+            return;
+        }
+
+        conversations.forEach(conversation => {
+
+            const item = document.createElement("div");
+
+            item.className = "conversation-item";
+
+            if (conversation.id === activeConversationId) {
+                item.classList.add("active");
+            }
+
+            const openButton = document.createElement("button");
+
+            openButton.type = "button";
+            openButton.className = "conversation-open";
+            openButton.textContent = conversation.title || "New conversation";
+            openButton.title = conversation.title || "New conversation";
+
+            openButton.addEventListener("click", () => {
+                openConversation(conversation.id);
+            });
+
+            const deleteButton = document.createElement("button");
+
+            deleteButton.type = "button";
+            deleteButton.className = "conversation-delete";
+            deleteButton.textContent = "×";
+            deleteButton.title = "Delete conversation";
+            deleteButton.setAttribute("aria-label", "Delete conversation");
+
+            deleteButton.addEventListener("click", event => {
+                event.stopPropagation();
+                deleteConversation(conversation.id);
+            });
+
+            item.append(openButton, deleteButton);
+
+            elements.conversationList.appendChild(item);
+        });
+
+    } catch (error) {
+
+        console.error("Conversation loading error:", error);
+
+        showToast("Could not load your conversations.", "error");
+    }
 }
 
-// ==========================================
-// REMOVE DOCUMENT
-// ==========================================
+// --------------------------------------------------
+// OPEN AN EXISTING CONVERSATION
+// --------------------------------------------------
 
-function removeActiveDocument(showMessage = true) {
+async function openConversation(conversationId) {
+
+    if (isSending) {
+        showToast("Please wait for the current response to finish.");
+        return;
+    }
+
+    try {
+
+        const data = await apiRequest(
+            `/conversations/${conversationId}`
+        );
+
+        activeConversationId = conversationId;
+
+        elements.messages.innerHTML = "";
+
+        const messages = data.messages || [];
+
+        if (messages.length > 0) {
+
+            messages.forEach(message => {
+                addMessage(message.role, message.content);
+            });
+
+        } else {
+            showChatScreen();
+        }
+
+        // Restore the document attached to this conversation.
+        const conversation = data.conversation;
+
+        if (
+            conversation.document_filename &&
+            conversation.document_context
+        ) {
+
+            activeDocument = {
+                filename: conversation.document_filename,
+                text: conversation.document_context
+            };
+
+            updateDocumentDisplay();
+
+        } else {
+
+            activeDocument = null;
+
+            updateDocumentDisplay();
+        }
+
+        await loadConversations();
+
+        closeSidebar();
+
+        scrollToBottom();
+
+    } catch (error) {
+
+        console.error("Open conversation error:", error);
+
+        showToast(error.message || "Could not open conversation.", "error");
+    }
+}
+
+// --------------------------------------------------
+// DELETE CONVERSATION
+// --------------------------------------------------
+
+async function deleteConversation(conversationId) {
+
+    const confirmed = confirm(
+        "Are you sure you want to permanently delete this conversation?"
+    );
+
+    if (!confirmed) return;
+
+    try {
+
+        await apiRequest(`/conversations/${conversationId}`, {
+            method: "DELETE"
+        });
+
+        if (activeConversationId === conversationId) {
+            startNewConversation();
+        }
+
+        await loadConversations();
+
+        showToast("Conversation deleted successfully.", "success");
+
+    } catch (error) {
+
+        console.error("Delete conversation error:", error);
+
+        showToast(error.message || "Could not delete conversation.", "error");
+    }
+}
+
+// --------------------------------------------------
+// NEW CONVERSATION
+// --------------------------------------------------
+
+function startNewConversation() {
+
+    if (isSending) {
+        showToast("Please wait for the current response to finish.");
+        return;
+    }
+
+    activeConversationId = null;
+
     activeDocument = null;
 
-    documentInput.value = "";
+    elements.messages.innerHTML = "";
 
-    clearDocumentDisplay();
+    elements.questionInput.value = "";
 
-    if (showMessage) {
-        addMessage(
-            "assistant",
-            "The attached document has been removed. You can continue our conversation."
-        );
+    elements.questionInput.style.height = "auto";
+
+    updateDocumentDisplay();
+
+    showWelcomeScreen();
+
+    loadConversations();
+
+    closeSidebar();
+}
+
+// --------------------------------------------------
+// DOCUMENT DISPLAY
+// --------------------------------------------------
+
+function updateDocumentDisplay() {
+
+    if (activeDocument) {
+
+        elements.selectedDocument.hidden = false;
+
+        elements.documentName.textContent = activeDocument.filename;
+
+    } else {
+
+        elements.selectedDocument.hidden = true;
+
+        elements.documentName.textContent = "";
     }
 }
 
-removeDocumentButton.addEventListener("click", function() {
-    removeActiveDocument(true);
-});
+// --------------------------------------------------
+// DOCUMENT UPLOAD
+// --------------------------------------------------
 
-// ==========================================
-// OPEN FILE SELECTOR
-// ==========================================
-
-uploadButton.addEventListener("click", function() {
-    if (uploading) return;
-
-    documentInput.click();
-});
-
-// ==========================================
-// UPLOAD DOCUMENT TO FASTAPI
-// ==========================================
-
-documentInput.addEventListener("change", async function() {
-
-    const file = documentInput.files[0];
+async function uploadDocument(file) {
 
     if (!file) return;
 
-    const extension = file.name
-        .substring(file.name.lastIndexOf("."))
-        .toLowerCase();
+    if (isUploading) return;
 
-    // Validate file extension
-    if (![".pdf", ".txt"].includes(extension)) {
-        alert("Please select a PDF or TXT document.");
-        documentInput.value = "";
+    const extension = file.name.split(".").pop().toLowerCase();
+
+    if (!["pdf", "txt"].includes(extension)) {
+
+        showToast("Only PDF and TXT documents are supported.", "error");
+
         return;
     }
 
-    // Maximum file size: 10 MB
     if (file.size > 10 * 1024 * 1024) {
-        alert("The maximum file size is 10 MB.");
-        documentInput.value = "";
+
+        showToast("File exceeds the 10 MB upload limit.", "error");
+
         return;
     }
 
-    uploading = true;
+    if (file.size === 0) {
 
-    uploadButton.disabled = true;
-    sendButton.disabled = true;
+        showToast("The selected file is empty.", "error");
 
-    showDocumentStatus(`Processing ${file.name}...`);
+        return;
+    }
+
+    isUploading = true;
+
+    elements.uploadButton.disabled = true;
+
+    elements.uploadButton.classList.add("uploading");
+
+    const originalText = elements.uploadButton.innerHTML;
+
+    elements.uploadButton.innerHTML = "Uploading...";
 
     try {
 
@@ -171,26 +581,11 @@ documentInput.addEventListener("change", async function() {
 
         formData.append("file", file);
 
-        const response = await fetch("/upload/", {
+        const data = await apiRequest("/upload/", {
             method: "POST",
             body: formData
         });
 
-        const data = await response.json();
-
-        if (!response.ok) {
-            throw new Error(
-                data.detail || "Document upload failed."
-            );
-        }
-
-        if (!data.extracted_text) {
-            throw new Error(
-                "No readable text was extracted from this document."
-            );
-        }
-
-        // Save document context for Atlas AI
         activeDocument = {
             filename: data.filename,
             text: data.extracted_text,
@@ -198,90 +593,154 @@ documentInput.addEventListener("change", async function() {
             type: data.file_type
         };
 
-        const pageInfo = data.file_type === "PDF"
-            ? ` (${data.total_pages} pages)`
-            : "";
+        updateDocumentDisplay();
 
-        const truncatedInfo = data.truncated
-            ? " Content was shortened to fit the AI context limit."
-            : "";
+        // If this conversation already exists, save the document
+        // against that conversation immediately.
+        if (activeConversationId) {
 
-        // Display uploaded document
-        showDocumentStatus(
-            `📎 ${data.filename}${pageInfo}`
-        );
+            await saveDocumentToConversation();
+        }
 
-        welcome.style.display = "none";
-
-        addMessage(
-            "assistant",
-            `**Document uploaded successfully!**\n\n` +
-            `I've extracted the readable content from **${data.filename}**.\n\n` +
-            `You can now ask me to:\n\n` +
-            `- Summarize the document.\n` +
-            `- Explain specific sections.\n` +
-            `- Answer questions about its contents.\n` +
-            `- Identify important information.\n\n` +
-            `${truncatedInfo}`
+        showToast(
+            `${data.filename} uploaded successfully.`,
+            "success"
         );
 
     } catch (error) {
 
-        activeDocument = null;
+        console.error("Upload error:", error);
 
-        clearDocumentDisplay();
-
-        console.error("Document upload error:", error);
-
-        alert(error.message);
+        showToast(error.message || "Document upload failed.", "error");
 
     } finally {
 
-        uploading = false;
+        isUploading = false;
 
-        uploadButton.disabled = false;
-        sendButton.disabled = false;
+        elements.uploadButton.disabled = false;
 
-        documentInput.value = "";
+        elements.uploadButton.classList.remove("uploading");
 
+        elements.uploadButton.innerHTML = originalText;
+
+        elements.documentInput.value = "";
     }
+}
 
-});
+// --------------------------------------------------
+// SAVE DOCUMENT TO CURRENT CONVERSATION
+// --------------------------------------------------
 
-// ==========================================
-// SEND QUESTION TO ATLAS AI
-// ==========================================
+async function saveDocumentToConversation() {
 
-async function sendQuestion(question) {
+    if (!activeConversationId || !activeDocument) return;
 
-    question = question.trim();
+    await apiRequest(
+        `/conversations/${activeConversationId}/document`,
+        {
+            method: "PUT",
 
-    if (!question || sendButton.disabled || uploading) {
-        return;
-    }
+            headers: {
+                "Content-Type": "application/json"
+            },
 
-    welcome.style.display = "none";
-
-    addMessage("user", question);
-
-    questionInput.value = "";
-    questionInput.style.height = "auto";
-
-    sendButton.disabled = true;
-
-    const loadingMessage = addMessage(
-        "assistant",
-        "Thinking..."
+            body: JSON.stringify({
+                filename: activeDocument.filename,
+                context: activeDocument.text
+            })
+        }
     );
+}
 
-    const answerElement =
-        loadingMessage.querySelector(".message-content");
+// --------------------------------------------------
+// REMOVE ATTACHED DOCUMENT
+// --------------------------------------------------
 
-    answerElement.classList.add("typing");
+async function removeAttachedDocument() {
 
     try {
 
-        const response = await fetch("/ai/ask", {
+        if (activeConversationId && activeDocument) {
+
+            await apiRequest(
+                `/conversations/${activeConversationId}/document`,
+                {
+                    method: "DELETE"
+                }
+            );
+        }
+
+        activeDocument = null;
+
+        updateDocumentDisplay();
+
+        showToast("Document removed.", "success");
+
+    } catch (error) {
+
+        console.error("Document removal error:", error);
+
+        showToast("Could not remove document.", "error");
+    }
+}
+
+// --------------------------------------------------
+// SEND MESSAGE TO ATLAS AI
+// --------------------------------------------------
+
+async function sendMessage(question) {
+
+    question = question.trim();
+
+    if (!question) return;
+
+    if (isSending) return;
+
+    if (isUploading) {
+        showToast("Wait for your document to finish uploading.");
+        return;
+    }
+
+    isSending = true;
+
+    elements.sendButton.disabled = true;
+
+    elements.sendButton.classList.add("sending");
+
+    const inputValue = question;
+
+    elements.questionInput.value = "";
+
+    elements.questionInput.style.height = "auto";
+
+    // Display the user's message immediately.
+    addMessage("user", inputValue);
+
+    showTypingIndicator();
+
+    try {
+
+        // Reuse the current conversation or create one.
+        const conversationId = await ensureConversation();
+
+        // Save document attachment before sending the question.
+        if (activeDocument) {
+            await saveDocumentToConversation();
+        }
+
+        const payload = {
+            question: inputValue,
+            conversation_id: conversationId
+        };
+
+        if (activeDocument) {
+
+            payload.document_context = activeDocument.text;
+
+            payload.document_filename = activeDocument.filename;
+        }
+
+        const data = await apiRequest("/ai/ask", {
 
             method: "POST",
 
@@ -289,90 +748,113 @@ async function sendQuestion(question) {
                 "Content-Type": "application/json"
             },
 
-            body: JSON.stringify({
-
-                question: question,
-
-                document_context: activeDocument
-                    ? activeDocument.text
-                    : null,
-
-                document_filename: activeDocument
-                    ? activeDocument.filename
-                    : null
-
-            })
-
+            body: JSON.stringify(payload)
         });
 
-        const data = await response.json();
+        removeTypingIndicator();
 
-        if (!response.ok) {
-            throw new Error(
-                data.detail || "The AI request failed."
-            );
+        if (!data.success) {
+            throw new Error("The AI could not process your message.");
         }
 
-        if (!data.answer) {
-            throw new Error(
-                "Atlas AI returned an empty response."
-            );
-        }
+        // The backend may return a new ID if one was created.
+        activeConversationId = data.conversation_id;
 
-        renderMarkdown(answerElement, data.answer);
+        addMessage("assistant", data.answer);
+
+        await loadConversations();
 
     } catch (error) {
 
-        answerElement.textContent =
-            "Error: " + error.message;
+        removeTypingIndicator();
 
         console.error("AI request error:", error);
 
+        addMessage(
+            "assistant",
+            `I couldn't complete that request. ${error.message || "Please try again."}`
+        );
+
+        showToast("Message could not be processed.", "error");
+
     } finally {
 
-        answerElement.classList.remove("typing");
+        isSending = false;
 
-        sendButton.disabled = false;
+        elements.sendButton.disabled = false;
 
-        questionInput.focus();
+        elements.sendButton.classList.remove("sending");
 
-        scrollToBottom();
+        elements.questionInput.focus();
 
+        await loadConversations();
     }
-
 }
 
-// ==========================================
-// SUBMIT MESSAGE
-// ==========================================
+// --------------------------------------------------
+// SUMMARIZE DOCUMENT
+// --------------------------------------------------
 
-chatForm.addEventListener("submit", function(event) {
+async function summarizeCurrentDocument() {
+
+    if (!activeDocument) {
+
+        showToast("Upload a document first.", "error");
+
+        return;
+    }
+
+    const question = `Please provide a comprehensive summary of the document "${activeDocument.filename}". Include its main ideas, important findings, and key points.`;
+
+    await sendMessage(question);
+}
+
+// --------------------------------------------------
+// TEXTAREA AUTO RESIZE
+// --------------------------------------------------
+
+function resizeTextarea() {
+
+    elements.questionInput.style.height = "auto";
+
+    elements.questionInput.style.height =
+        Math.min(elements.questionInput.scrollHeight, 180) + "px";
+}
+
+// --------------------------------------------------
+// SIDEBAR CONTROLS
+// --------------------------------------------------
+
+function openSidebar() {
+
+    elements.sidebar.classList.add("sidebar-open");
+}
+
+function closeSidebar() {
+
+    elements.sidebar.classList.remove("sidebar-open");
+}
+
+// --------------------------------------------------
+// EVENT LISTENERS
+// --------------------------------------------------
+
+// New conversation.
+elements.newChat.addEventListener("click", startNewConversation);
+
+// Submit chat form.
+elements.chatForm.addEventListener("submit", async event => {
 
     event.preventDefault();
 
-    sendQuestion(questionInput.value);
+    const question = elements.questionInput.value;
 
+    await sendMessage(question);
 });
 
-// ==========================================
-// AUTO-RESIZE TEXTAREA
-// ==========================================
-
-questionInput.addEventListener("input", function() {
-
-    this.style.height = "auto";
-
-    this.style.height =
-        Math.min(this.scrollHeight, 150) + "px";
-
-});
-
-// ==========================================
-// ENTER TO SEND
-// SHIFT + ENTER FOR NEW LINE
-// ==========================================
-
-questionInput.addEventListener("keydown", function(event) {
+// Enter sends a message.
+// Shift + Enter creates a new line.
+elements.questionInput.addEventListener("keydown", event => {
 
     if (
         event.key === "Enter" &&
@@ -382,49 +864,76 @@ questionInput.addEventListener("keydown", function(event) {
 
         event.preventDefault();
 
-        chatForm.requestSubmit();
-
+        elements.chatForm.requestSubmit();
     }
-
 });
 
-// ==========================================
-// SUGGESTED PROMPTS
-// ==========================================
+// Resize textarea.
+elements.questionInput.addEventListener("input", resizeTextarea);
 
-document.querySelectorAll(".suggestion").forEach(button => {
+// Upload button.
+elements.uploadButton.addEventListener("click", () => {
 
-    button.addEventListener("click", function() {
+    if (!isUploading) {
+        elements.documentInput.click();
+    }
+});
 
-        sendQuestion(this.dataset.prompt);
+// Document selection.
+elements.documentInput.addEventListener("change", event => {
 
+    const file = event.target.files[0];
+
+    if (file) {
+        uploadDocument(file);
+    }
+});
+
+// Remove document.
+elements.removeDocument.addEventListener(
+    "click",
+    removeAttachedDocument
+);
+
+// Suggestion cards.
+document.querySelectorAll(".suggestion-card").forEach(button => {
+
+    button.addEventListener("click", () => {
+
+        const prompt = button.dataset.prompt;
+
+        if (prompt) {
+            elements.questionInput.value = prompt;
+
+            resizeTextarea();
+
+            elements.questionInput.focus();
+        }
     });
-
 });
 
-// ==========================================
-// NEW CONVERSATION
-// ==========================================
+// Sidebar mobile controls.
+elements.menuButton.addEventListener("click", openSidebar);
 
-newChatButton.addEventListener("click", function() {
+elements.sidebarClose.addEventListener("click", closeSidebar);
 
-    messages.innerHTML = "";
+// --------------------------------------------------
+// APPLICATION INITIALIZATION
+// --------------------------------------------------
 
-    welcome.style.display = "block";
+async function initializeAtlasAI() {
 
-    questionInput.value = "";
-    questionInput.style.height = "auto";
+    showWelcomeScreen();
 
-    sendButton.disabled = false;
+    updateDocumentDisplay();
 
-    removeActiveDocument(false);
+    await checkConnection();
 
-    questionInput.focus();
+    await loadConversations();
 
-});
+    elements.questionInput.focus();
 
-// ==========================================
-// INITIAL STATE
-// ==========================================
+}
 
-clearDocumentDisplay();
+// Start the application.
+initializeAtlasAI();

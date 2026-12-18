@@ -5,289 +5,298 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#0b1020">
 
-    <title>Atlas AI | Intelligent Assistant</title>
-
-    <meta name="description" content="Atlas AI - Your intelligent assistant for learning, research, document understanding and productivity.">
+    <title>Atlas AI</title>
 
     <link rel="stylesheet" href="/static/style.css">
 
-    <!-- Markdown rendering -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+
+    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+
     <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/dompurify@3.2.6/dist/purify.min.js"></script>
 </head>
 
 <body>
 
-<div class="app">
+<div class="app-container">
 
     <!-- SIDEBAR -->
-    <aside class="sidebar">
+    <aside class="sidebar" id="sidebar">
 
-        <div class="brand">
-            <div class="brand-icon">
-                <span>A</span>
-            </div>
+        <div class="sidebar-header">
+            <a href="/" class="brand">
+                <div class="brand-icon">A</div>
 
-            <div class="brand-text">
-                <h2>ATLAS <span>AI</span></h2>
-                <span>Intelligence, simplified.</span>
-            </div>
+                <div class="brand-text">
+                    <span class="brand-name">ATLAS</span>
+                    <span class="brand-subtitle">INTELLIGENCE</span>
+                </div>
+            </a>
+
+            <button
+                class="icon-button sidebar-close"
+                id="sidebarClose"
+                aria-label="Close sidebar"
+            >×</button>
         </div>
 
-        <button class="new-chat" id="newChat" type="button">
-            <span class="plus-icon">＋</span>
-            New conversation
-        </button>
+        <div class="sidebar-main">
 
-        <div class="sidebar-label">YOUR WORKSPACE</div>
+            <button class="new-chat-button" id="newChat">
+                <span class="new-chat-icon">＋</span>
+                <span>New conversation</span>
+            </button>
 
-        <div class="assistant-card">
-            <div class="assistant-avatar">✦</div>
+            <div class="sidebar-section conversation-section">
 
-            <div class="assistant-details">
-                <strong>Atlas AI</strong>
-                <span>Intelligent Assistant</span>
+                <div class="sidebar-section-heading">
+                    <span class="sidebar-label">YOUR CONVERSATIONS</span>
+                    <span class="conversation-count" id="conversationCount">0</span>
+                </div>
+
+                <div id="conversationList" class="conversation-list">
+                    <div class="conversation-empty">
+                        Your conversations will appear here.
+                    </div>
+                </div>
+
             </div>
 
-            <div class="online-dot"></div>
         </div>
 
-        <div class="sidebar-section">
-            <div class="sidebar-label">PLATFORM</div>
+        <div class="sidebar-footer">
 
-            <div class="sidebar-info">
-                <span>✦</span>
+            <div class="assistant-status">
+                <span class="status-indicator"></span>
+
                 <div>
-                    <strong>Atlas Intelligence</strong>
-                    <small>Your AI workspace</small>
+                    <div class="status-title">Atlas AI</div>
+                    <div class="status-subtitle">Assistant available</div>
                 </div>
             </div>
 
-            <div class="sidebar-info">
-                <span>◈</span>
-                <div>
-                    <strong>Knowledge Assistant</strong>
-                    <small>Learning and research</small>
-                </div>
-            </div>
-        </div>
-
-        <div class="sidebar-bottom">
-
-            <div class="connection-status">
-                <span class="status-dot"></span>
-
-                <div>
-                    <strong>System operational</strong>
-                    <small>AI service connected</small>
-                </div>
-            </div>
-
-            <div class="sidebar-footer">
-                ATLAS AI <span>•</span> VERSION 1.0
+            <div class="sidebar-version">
+                ATLAS AI · VERSION 2.0
             </div>
 
         </div>
 
     </aside>
 
-    <!-- MAIN APPLICATION -->
-    <main class="main">
+    <!-- MAIN CONTENT -->
+    <main class="main-content">
 
-        <!-- TOP NAVIGATION -->
+        <!-- TOP BAR -->
         <header class="topbar">
 
             <div class="topbar-left">
-                <div class="mobile-brand">A</div>
 
-                <div>
-                    <h3>Atlas AI</h3>
-                    <span>Your intelligent workspace</span>
+                <button
+                    class="icon-button menu-button"
+                    id="menuButton"
+                    aria-label="Open sidebar"
+                >☰</button>
+
+                <div class="topbar-title">
+                    <span class="topbar-heading">Atlas AI</span>
+                    <span class="topbar-subheading">Your intelligent workspace</span>
                 </div>
+
             </div>
 
             <div class="topbar-right">
 
-                <div class="system-indicator">
-                    <span class="status-dot"></span>
-                    Online
-                </div>
-
-                <div class="model-tag">
-                    GPT-OSS 20B
+                <div class="connection-status" id="connectionStatus">
+                    <span class="status-indicator"></span>
+                    <span id="connectionText">Connecting...</span>
                 </div>
 
             </div>
 
         </header>
 
-        <!-- CHAT AREA -->
-        <section class="chat-area" id="chatArea">
+        <!-- WELCOME SCREEN -->
+        <section class="welcome-screen" id="welcomeScreen">
 
-            <!-- WELCOME SCREEN -->
-            <div class="welcome" id="welcome">
+            <div class="welcome-content">
 
-                <div class="welcome-icon">
-                    <div class="welcome-icon-inner">A</div>
+                <div class="welcome-badge">
+                    <span class="welcome-badge-dot"></span>
+                    YOUR AI WORKSPACE
                 </div>
 
-                <div class="welcome-label">
-                    INTRODUCING ATLAS AI
-                </div>
+                <div class="welcome-logo">A</div>
 
                 <h1>
-                    Intelligence at your
-                    <span>fingertips.</span>
+                    Think clearly.<br>
+                    <span>Work intelligently.</span>
                 </h1>
 
-                <p>
-                    Your intelligent assistant for understanding information,
-                    exploring ideas, solving problems and getting more done.
+                <p class="welcome-description">
+                    Welcome to Atlas AI. Ask questions, understand documents,
+                    explore ideas, and continue your work across conversations.
                 </p>
 
-                <!-- SUGGESTED PROMPTS -->
-                <div class="suggestions">
+                <div class="suggestion-grid">
 
-                    <button class="suggestion"
-                        type="button"
-                        data-prompt="Explain artificial intelligence in simple terms and give me practical examples.">
-
-                        <div class="suggestion-icon">✦</div>
-
-                        <div>
-                            <strong>Understand AI</strong>
-                            <span>Explore artificial intelligence</span>
-                        </div>
-
-                        <span class="suggestion-arrow">↗</span>
-
+                    <button
+                        class="suggestion-card"
+                        data-prompt="Explain a difficult topic to me step by step."
+                    >
+                        <span class="suggestion-icon">✦</span>
+                        <span class="suggestion-title">Learn something</span>
+                        <span class="suggestion-description">
+                            Understand complex topics with clear explanations.
+                        </span>
                     </button>
 
-                    <button class="suggestion"
-                        type="button"
-                        data-prompt="Teach me Python programming from the beginning with practical examples.">
-
-                        <div class="suggestion-icon">⌘</div>
-
-                        <div>
-                            <strong>Learn programming</strong>
-                            <span>Explore Python and software development</span>
-                        </div>
-
-                        <span class="suggestion-arrow">↗</span>
-
+                    <button
+                        class="suggestion-card"
+                        data-prompt="Help me analyse this document and identify its key points."
+                    >
+                        <span class="suggestion-icon">▤</span>
+                        <span class="suggestion-title">Analyse documents</span>
+                        <span class="suggestion-description">
+                            Extract insights from your uploaded files.
+                        </span>
                     </button>
 
-                    <button class="suggestion"
-                        type="button"
-                        data-prompt="Explain how APIs work using a practical real-world example.">
-
-                        <div class="suggestion-icon">◈</div>
-
-                        <div>
-                            <strong>Explore technology</strong>
-                            <span>Understand APIs and modern technology</span>
-                        </div>
-
-                        <span class="suggestion-arrow">↗</span>
-
+                    <button
+                        class="suggestion-card"
+                        data-prompt="Help me plan and organise a project."
+                    >
+                        <span class="suggestion-icon">⌘</span>
+                        <span class="suggestion-title">Build something</span>
+                        <span class="suggestion-description">
+                            Organise ideas and solve practical problems.
+                        </span>
                     </button>
 
-                    <button class="suggestion"
-                        type="button"
-                        data-prompt="Give me a structured explanation of how to research and understand a complex topic.">
-
-                        <div class="suggestion-icon">◎</div>
-
-                        <div>
-                            <strong>Research something</strong>
-                            <span>Understand complex topics</span>
-                        </div>
-
-                        <span class="suggestion-arrow">↗</span>
-
+                    <button
+                        class="suggestion-card"
+                        data-prompt="Help me research a topic and explain the important concepts."
+                    >
+                        <span class="suggestion-icon">◎</span>
+                        <span class="suggestion-title">Explore ideas</span>
+                        <span class="suggestion-description">
+                            Research, reason, and discover new perspectives.
+                        </span>
                     </button>
 
                 </div>
 
             </div>
-
-            <!-- CHAT MESSAGES -->
-            <div class="messages" id="messages"></div>
 
         </section>
 
-        <!-- MESSAGE COMPOSER -->
-        <div class="composer-area">
+        <!-- CHAT AREA -->
+        <section class="chat-area" id="chatArea" hidden>
 
-            <form class="composer" id="chatForm">
+            <div class="messages-container" id="messages">
 
-                <!-- DOCUMENT UPLOAD INPUT -->
-                <input
-                    type="file"
-                    id="documentInput"
-                    accept=".pdf,.txt,application/pdf,text/plain"
+                <!-- Messages are inserted here by script.js -->
+
+            </div>
+
+        </section>
+
+        <!-- COMPOSER -->
+        <footer class="composer-section">
+
+            <div class="composer-wrapper">
+
+                <div
+                    class="selected-document"
+                    id="selectedDocument"
                     hidden
                 >
+                    <div class="document-chip">
+                        <span class="document-chip-icon">▤</span>
 
-                <!-- DOCUMENT UPLOAD BUTTON -->
-                <button
-                    type="button"
-                    id="uploadButton"
-                    class="upload-button"
-                    aria-label="Attach a PDF or text document"
-                    title="Attach PDF or TXT"
-                >
-                    +
-                </button>
+                        <div class="document-chip-info">
+                            <span class="document-chip-label">ATTACHED DOCUMENT</span>
+                            <span id="documentName">Document.pdf</span>
+                        </div>
 
-                <!-- MESSAGE INPUT -->
-                <textarea
-                    id="questionInput"
-                    placeholder="Ask Atlas AI anything..."
-                    rows="1"
-                    required
-                ></textarea>
+                        <button
+                            id="removeDocument"
+                            class="remove-document"
+                            type="button"
+                            aria-label="Remove document"
+                        >×</button>
+                    </div>
+                </div>
 
-                <!-- SEND MESSAGE -->
-                <button
-                    type="submit"
-                    id="sendButton"
-                    aria-label="Send message"
-                >
-                    ↑
-                </button>
+                <form id="chatForm" class="chat-form">
 
-            </form>
+                    <textarea
+                        id="questionInput"
+                        name="question"
+                        placeholder="Message Atlas AI..."
+                        rows="1"
+                        maxlength="10000"
+                        required
+                    ></textarea>
 
-            <!-- SELECTED DOCUMENT DISPLAY -->
-            <div id="selectedDocument" class="selected-document" hidden>
+                    <div class="composer-toolbar">
 
-                <span id="documentName"></span>
+                        <div class="composer-tools">
 
-                <button
-                    type="button"
-                    id="removeDocument"
-                    aria-label="Remove selected document"
-                >
-                    ×
-                </button>
+                            <input
+                                type="file"
+                                id="documentInput"
+                                accept=".pdf,.txt"
+                                hidden
+                            >
+
+                            <button
+                                type="button"
+                                id="uploadButton"
+                                class="tool-button"
+                                title="Upload PDF or TXT document"
+                            >
+                                <span>＋</span>
+                                <span>Attach document</span>
+                            </button>
+
+                            <span class="composer-hint">
+                                PDF and TXT · Maximum 10 MB
+                            </span>
+
+                        </div>
+
+                        <button
+                            type="submit"
+                            id="sendButton"
+                            class="send-button"
+                            aria-label="Send message"
+                        >
+                            <span id="sendButtonText">↑</span>
+                        </button>
+
+                    </div>
+
+                </form>
+
+                <div class="composer-disclaimer">
+                    Atlas AI can make mistakes. Verify important information.
+                </div>
 
             </div>
 
-            <div class="composer-bottom">
-                <span>Powered by Atlas Intelligence</span>
-                <span>AI can make mistakes. Verify important information.</span>
-            </div>
-
-        </div>
+        </footer>
 
     </main>
 
 </div>
 
-<!-- JAVASCRIPT -->
+<!-- TOAST NOTIFICATIONS -->
+<div id="toastContainer" class="toast-container"></div>
+
 <script src="/static/script.js"></script>
 
 </body>
