@@ -1,0 +1,15 @@
+
+{
+    "documents": [
+        {
+            "filename": "research.pdf",
+            "pages": 20,
+            "status": "processed"
+        },
+        {
+            "filename": "lecture.txt",
+            "pages": 1,
+            "status": "pending"
+        }
+    ]
+}

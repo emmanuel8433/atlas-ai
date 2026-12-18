@@ -1,0 +1,294 @@
+
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>Atlas AI | Intelligent Assistant</title>
+
+    <meta name="description" content="Atlas AI - Your intelligent assistant for learning, research, document understanding and productivity.">
+
+    <link rel="stylesheet" href="/static/style.css">
+
+    <!-- Markdown rendering -->
+    <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/dompurify@3.2.6/dist/purify.min.js"></script>
+</head>
+
+<body>
+
+<div class="app">
+
+    <!-- SIDEBAR -->
+    <aside class="sidebar">
+
+        <div class="brand">
+            <div class="brand-icon">
+                <span>A</span>
+            </div>
+
+            <div class="brand-text">
+                <h2>ATLAS <span>AI</span></h2>
+                <span>Intelligence, simplified.</span>
+            </div>
+        </div>
+
+        <button class="new-chat" id="newChat" type="button">
+            <span class="plus-icon">＋</span>
+            New conversation
+        </button>
+
+        <div class="sidebar-label">YOUR WORKSPACE</div>
+
+        <div class="assistant-card">
+            <div class="assistant-avatar">✦</div>
+
+            <div class="assistant-details">
+                <strong>Atlas AI</strong>
+                <span>Intelligent Assistant</span>
+            </div>
+
+            <div class="online-dot"></div>
+        </div>
+
+        <div class="sidebar-section">
+            <div class="sidebar-label">PLATFORM</div>
+
+            <div class="sidebar-info">
+                <span>✦</span>
+                <div>
+                    <strong>Atlas Intelligence</strong>
+                    <small>Your AI workspace</small>
+                </div>
+            </div>
+
+            <div class="sidebar-info">
+                <span>◈</span>
+                <div>
+                    <strong>Knowledge Assistant</strong>
+                    <small>Learning and research</small>
+                </div>
+            </div>
+        </div>
+
+        <div class="sidebar-bottom">
+
+            <div class="connection-status">
+                <span class="status-dot"></span>
+
+                <div>
+                    <strong>System operational</strong>
+                    <small>AI service connected</small>
+                </div>
+            </div>
+
+            <div class="sidebar-footer">
+                ATLAS AI <span>•</span> VERSION 1.0
+            </div>
+
+        </div>
+
+    </aside>
+
+    <!-- MAIN APPLICATION -->
+    <main class="main">
+
+        <!-- TOP NAVIGATION -->
+        <header class="topbar">
+
+            <div class="topbar-left">
+                <div class="mobile-brand">A</div>
+
+                <div>
+                    <h3>Atlas AI</h3>
+                    <span>Your intelligent workspace</span>
+                </div>
+            </div>
+
+            <div class="topbar-right">
+
+                <div class="system-indicator">
+                    <span class="status-dot"></span>
+                    Online
+                </div>
+
+                <div class="model-tag">
+                    GPT-OSS 20B
+                </div>
+
+            </div>
+
+        </header>
+
+        <!-- CHAT AREA -->
+        <section class="chat-area" id="chatArea">
+
+            <!-- WELCOME SCREEN -->
+            <div class="welcome" id="welcome">
+
+                <div class="welcome-icon">
+                    <div class="welcome-icon-inner">A</div>
+                </div>
+
+                <div class="welcome-label">
+                    INTRODUCING ATLAS AI
+                </div>
+
+                <h1>
+                    Intelligence at your
+                    <span>fingertips.</span>
+                </h1>
+
+                <p>
+                    Your intelligent assistant for understanding information,
+                    exploring ideas, solving problems and getting more done.
+                </p>
+
+                <!-- SUGGESTED PROMPTS -->
+                <div class="suggestions">
+
+                    <button class="suggestion"
+                        type="button"
+                        data-prompt="Explain artificial intelligence in simple terms and give me practical examples.">
+
+                        <div class="suggestion-icon">✦</div>
+
+                        <div>
+                            <strong>Understand AI</strong>
+                            <span>Explore artificial intelligence</span>
+                        </div>
+
+                        <span class="suggestion-arrow">↗</span>
+
+                    </button>
+
+                    <button class="suggestion"
+                        type="button"
+                        data-prompt="Teach me Python programming from the beginning with practical examples.">
+
+                        <div class="suggestion-icon">⌘</div>
+
+                        <div>
+                            <strong>Learn programming</strong>
+                            <span>Explore Python and software development</span>
+                        </div>
+
+                        <span class="suggestion-arrow">↗</span>
+
+                    </button>
+
+                    <button class="suggestion"
+                        type="button"
+                        data-prompt="Explain how APIs work using a practical real-world example.">
+
+                        <div class="suggestion-icon">◈</div>
+
+                        <div>
+                            <strong>Explore technology</strong>
+                            <span>Understand APIs and modern technology</span>
+                        </div>
+
+                        <span class="suggestion-arrow">↗</span>
+
+                    </button>
+
+                    <button class="suggestion"
+                        type="button"
+                        data-prompt="Give me a structured explanation of how to research and understand a complex topic.">
+
+                        <div class="suggestion-icon">◎</div>
+
+                        <div>
+                            <strong>Research something</strong>
+                            <span>Understand complex topics</span>
+                        </div>
+
+                        <span class="suggestion-arrow">↗</span>
+
+                    </button>
+
+                </div>
+
+            </div>
+
+            <!-- CHAT MESSAGES -->
+            <div class="messages" id="messages"></div>
+
+        </section>
+
+        <!-- MESSAGE COMPOSER -->
+        <div class="composer-area">
+
+            <form class="composer" id="chatForm">
+
+                <!-- DOCUMENT UPLOAD INPUT -->
+                <input
+                    type="file"
+                    id="documentInput"
+                    accept=".pdf,.txt,application/pdf,text/plain"
+                    hidden
+                >
+
+                <!-- DOCUMENT UPLOAD BUTTON -->
+                <button
+                    type="button"
+                    id="uploadButton"
+                    class="upload-button"
+                    aria-label="Attach a PDF or text document"
+                    title="Attach PDF or TXT"
+                >
+                    +
+                </button>
+
+                <!-- MESSAGE INPUT -->
+                <textarea
+                    id="questionInput"
+                    placeholder="Ask Atlas AI anything..."
+                    rows="1"
+                    required
+                ></textarea>
+
+                <!-- SEND MESSAGE -->
+                <button
+                    type="submit"
+                    id="sendButton"
+                    aria-label="Send message"
+                >
+                    ↑
+                </button>
+
+            </form>
+
+            <!-- SELECTED DOCUMENT DISPLAY -->
+            <div id="selectedDocument" class="selected-document" hidden>
+
+                <span id="documentName"></span>
+
+                <button
+                    type="button"
+                    id="removeDocument"
+                    aria-label="Remove selected document"
+                >
+                    ×
+                </button>
+
+            </div>
+
+            <div class="composer-bottom">
+                <span>Powered by Atlas Intelligence</span>
+                <span>AI can make mistakes. Verify important information.</span>
+            </div>
+
+        </div>
+
+    </main>
+
+</div>
+
+<!-- JAVASCRIPT -->
+<script src="/static/script.js"></script>
+
+</body>
+</html>
