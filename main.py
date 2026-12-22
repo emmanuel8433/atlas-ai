@@ -785,6 +785,7 @@ def ask_question(data: AIQuestion):
         )
 
         # Save the AI response.
+               # Save the AI response.
         add_message(
             conversation_id,
             "assistant",
@@ -798,6 +799,19 @@ def ask_question(data: AIQuestion):
             "answer": answer
         }
 
+    except HTTPException:
+        raise
+
+    except Exception as error:
+        print(f"AI question error: {error}")
+
+        raise HTTPException(
+            status_code=500,
+            detail=(
+                "The AI request failed. Check your API configuration "
+                "and try again."
+            )
+        )
     except HTTPException:
         raise
 
