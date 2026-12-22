@@ -1,6 +1,4 @@
 
-
-
 import os
 from openai import OpenAI
 from dotenv import load_dotenv
@@ -18,6 +16,21 @@ client = OpenAI(
 )
 
 MODEL = "openai/gpt-oss-20b"
+
+
+# ==========================================
+# SHARED FORMATTING RULES
+# ==========================================
+
+FORMAT_RULES = """
+FORMATTING RULES (always follow these):
+- Never use tables, including Markdown or HTML tables, unless the user's
+  latest message explicitly asks for a table.
+- Present comparisons and lists of rules as short paragraphs or bullet points.
+- Do not copy the table style of earlier messages in the conversation.
+- Use headings and bullet points only when they help.
+- Write inline math as \\( ... \\) and larger equations as \\[ ... \\].
+"""
 
 
 # ==========================================
@@ -42,8 +55,10 @@ PURPOSE:
 PERSONALITY:
 - Professional, intelligent, friendly and confident.
 - Be direct and avoid unnecessary introductions.
-- Use simple explanations when appropriate.
-- Avoid unnecessarily long responses.
+- Use a natural, conversational style.
+- Keep answers short for simple questions.
+- When teaching, explain one idea at a time with an example,
+  then ask if the user is ready for the next one.
 
 DOCUMENT RULES:
 - When document content is supplied, use it as the primary source.
@@ -51,19 +66,13 @@ DOCUMENT RULES:
 - If the document does not contain the answer, say so clearly.
 - Distinguish document information from general knowledge.
 - Never claim to have read a document unless its contents were provided.
-
-RESPONSE RULES:
-- Use headings and bullet points when helpful.
-- Use Markdown where appropriate.
-- Give examples when they improve understanding.
 - If you do not know something, say so.
-"""
+""" + FORMAT_RULES
 
 
 # ==========================================
 # NORMAL AI CHAT
 # ==========================================
-
 
 def ask_ai(
     question,
@@ -109,7 +118,6 @@ LATEST USER MESSAGE:
     return response.output_text
 
 
-
 # ==========================================
 # DOCUMENT SUMMARIZATION
 # ==========================================
@@ -118,17 +126,13 @@ def summarize_document(
     document_text: str,
     document_filename: str | None = None
 ):
-
     if not document_text or not document_text.strip():
         raise ValueError("Document content cannot be empty.")
 
     filename = document_filename or "Uploaded document"
 
     summarization_prompt = f"""
-You are performing a professional document summarization task.
-
-Analyze the document below and produce a clear, accurate,
-well-structured summary.
+Analyze the document below and produce a clear, accurate summary.
 
 DOCUMENT NAME:
 {filename}
@@ -138,36 +142,16 @@ DOCUMENT CONTENT:
 {document_text}
 ----------------- DOCUMENT END -----------------
 
-FOLLOW THIS STRUCTURE:
-
-# Executive Summary
-Provide a concise overview of the entire document.
-
-# Main Points
-Identify and explain the most important ideas.
-
-# Key Findings
-List important findings, arguments, results or conclusions.
-Only include findings supported by the document.
-
-# Important Terms
-Identify important technical terms, concepts or definitions.
-Explain them briefly where appropriate.
-
-# Conclusion
-Explain the overall message or conclusion of the document.
-
-# Important Details to Remember
-List the most useful facts, figures, dates or recommendations.
+Start with a short overview, then cover the main points, key findings,
+important terms, conclusion, and useful facts, figures, dates or
+recommendations. Leave out any section that does not apply.
 
 IMPORTANT RULES:
 - Preserve the original meaning.
 - Do not invent facts, figures or conclusions.
-- Do not omit important information simply to make the summary shorter.
-- Use clear and professional language.
+- Do not omit important information just to make the summary shorter.
 - Avoid repeating the same information.
-- If a section is not relevant to the document, omit it.
-- Make the summary understandable to someone who has not read the original.
+- Make it understandable to someone who has not read the original.
 """
 
     response = client.responses.create(
@@ -176,7 +160,7 @@ IMPORTANT RULES:
             "You are Atlas AI's document analysis and summarization engine. "
             "Accuracy and faithful representation of the source document "
             "are your highest priorities."
-        ),
+        ) + FORMAT_RULES,
         input=summarization_prompt
     )
 
