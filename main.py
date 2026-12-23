@@ -66,8 +66,13 @@ def home():
 
 @app.get("/health")
 def health():
-    return {"success": True, "status": "operational"}
-
+    import os
+    return {
+        "database_url_set": bool(os.getenv("DATABASE_URL", "").strip()),
+        "database_names": [n for n in os.environ if "DATABASE" in n or "POSTGRES" in n],
+        "environment": os.getenv("VERCEL_ENV"),
+        "commit": os.getenv("VERCEL_GIT_COMMIT_SHA", "")[:7],
+    }
 
 @app.post("/conversations")
 def new_conversation():
