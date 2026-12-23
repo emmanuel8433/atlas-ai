@@ -1,40 +1,38 @@
 
-
 from pathlib import Path
 
 import pymupdf
 from fastapi import FastAPI, UploadFile, File, HTTPException
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 from auth import install
 from database import (
-    init_db,
-    save_document_record,
-    create_conversation,
-    list_conversations,
-    get_conversation,
-    delete_conversation,
-    get_messages,
-    add_message,
-    save_conversation_document,
-    clear_conversation_document,
+    init_db, save_document_record, create_conversation, list_conversations,
+    get_conversation, delete_conversation, get_messages, add_message,
+    save_conversation_document, clear_conversation_document,
 )
 from ai_service import ask_ai, summarize_document
-
 
 app = FastAPI(title="Atlas AI", version="2.0.0")
 
 STATIC_DIR = Path(__file__).resolve().parent / "static"
-MAX_FILE_SIZE = 4 * 1024 * 1024  # Vercel limits uploads to about 4.5 MB
+MAX_FILE_SIZE = 4 * 1024 * 1024
 MAX_CONTEXT_LENGTH = 100_000
-MAX_HISTORY_MESSAGES = 20
 
 app.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
 
 init_db()
-install(app)  # login protection
+install(app)
+
+
+# Temporary: shows the real error in the chat
+@app.exception_handler(Exception)
+def show_error(request, error):
+    message = f"{type(error).__name__}: {str(error)[:300]}"
+    print(message)
+    return JSONResponse({"detail": message}, status_code=500)
 
 
 class TextRequest(BaseModel):
@@ -66,33 +64,27 @@ def home():
     return FileResponse(STATIC_DIR / "index.html")
 
 
-@app.get("/about")
-def about():
-    return {"name": "Atlas AI", "version": "2.0.0"}
-
-
 @app.get("/health")
 def health():
     return {"success": True, "status": "operational"}
 
 
 @app.post("/conversations")
-def create_new_conversation():
+def new_conversation():
     conversation_id = create_conversation()
     return {"success": True, "conversation": get_conversation(conversation_id)}
 
 
 @app.get("/conversations")
-def get_all_conversations():
+def all_conversations():
     return {"success": True, "conversations": list_conversations()}
 
 
 @app.get("/conversations/{conversation_id}")
-def retrieve_conversation(conversation_id: str):
-    conversation = find_conversation(conversation_id)
+def one_conversation(conversation_id: str):
     return {
         "success": True,
-        "conversation": conversation,
+        "conversation": find_conversation(conversation_id),
         "messages": get_messages(conversation_id),
     }
 
@@ -108,9 +100,7 @@ def remove_conversation(conversation_id: str):
 def attach_document(conversation_id: str, data: ConversationDocument):
     find_conversation(conversation_id)
     save_conversation_document(
-        conversation_id,
-        Path(data.filename).name,
-        data.context[:MAX_CONTEXT_LENGTH],
+        conversation_id, Path(data.filename).name, data.context[:MAX_CONTEXT_LENGTH]
     )
     return {"success": True}
 
@@ -123,59 +113,43 @@ def remove_document(conversation_id: str):
 
 
 @app.post("/summarize")
-def summarize_text(request: TextRequest):
+def summarize(request: TextRequest):
     if not request.text.strip():
         raise HTTPException(400, "Document text cannot be empty.")
-    try:
-        summary = summarize_document(request.text[:MAX_CONTEXT_LENGTH], request.filename)
-    except Exception as error:
-        print(f"Summarization error: {error}")
-        raise HTTPException(500, "Could not summarize this document.")
-    return {"success": True, "summary": summary, "filename": request.filename}
+    summary = summarize_document(request.text[:MAX_CONTEXT_LENGTH], request.filename)
+    return {"success": True, "summary": summary}
 
 
 @app.post("/upload/")
 async def upload_document(file: UploadFile = File(...)):
     filename = Path(file.filename or "").name
     extension = Path(filename).suffix.lower()
-
     if extension not in (".pdf", ".txt"):
         raise HTTPException(400, "Only PDF and TXT files are supported.")
 
     content = await file.read(MAX_FILE_SIZE + 1)
-
     if not content:
         raise HTTPException(400, "The uploaded file is empty.")
     if len(content) > MAX_FILE_SIZE:
         raise HTTPException(413, "Maximum upload size is 4 MB.")
 
     pages = 0
-    try:
-        if extension == ".txt":
-            text = content.decode("utf-8-sig")
-        else:
-            with pymupdf.open(stream=content, filetype="pdf") as pdf:
-                if pdf.is_encrypted:
-                    raise HTTPException(400, "Password-protected PDFs are not supported.")
-                pages = len(pdf)
-                text = "\n\n".join(page.get_text("text") for page in pdf)
-    except HTTPException:
-        raise
-    except Exception as error:
-        print(f"File reading error: {error}")
-        raise HTTPException(400, "Unable to read this file.")
+    if extension == ".txt":
+        text = content.decode("utf-8-sig", errors="replace")
+    else:
+        with pymupdf.open(stream=content, filetype="pdf") as pdf:
+            pages = len(pdf)
+            text = "\n\n".join(page.get_text("text") for page in pdf)
 
     text = text.strip()
     if not text:
-        raise HTTPException(422, "No readable text found. This may be a scanned PDF.")
+        raise HTTPException(422, "No readable text found.")
 
     return {
         "success": True,
         "document_id": save_document_record(filename, pages),
         "filename": filename,
-        "total_pages": pages,
         "extracted_text": text[:MAX_CONTEXT_LENGTH],
-        "truncated": len(text) > MAX_CONTEXT_LENGTH,
         "message": "Document uploaded successfully.",
     }
 
@@ -199,23 +173,7 @@ def ask_question(data: AIQuestion):
         filename = conversation.get("document_filename")
 
     add_message(conversation_id, "user", question)
-
-    try:
-        answer = ask_ai(
-            question=question,
-            document_context=context,
-            document_filename=filename,
-            conversation_history=history[-MAX_HISTORY_MESSAGES:],
-        )
-    except Exception as error:
-        print(f"AI question error: {error}")
-        raise HTTPException(500, "The AI request failed. Please try again.")
-
+    answer = ask_ai(question, context, filename, history[-20:])
     add_message(conversation_id, "assistant", answer)
 
-    return {
-        "success": True,
-        "conversation_id": conversation_id,
-        "question": question,
-        "answer": answer,
-    }
+    return {"success": True, "conversation_id": conversation_id, "answer": answer}
