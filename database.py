@@ -2,6 +2,7 @@
 import os
 import sqlite3
 import uuid
+from contextvars import ContextVar
 from pathlib import Path
 
 from dotenv import load_dotenv
@@ -10,6 +11,8 @@ load_dotenv()
 
 DATABASE_PATH = Path(__file__).resolve().parent / "documents.db"
 DATABASE_URL = (os.getenv("DATABASE_URL") or "").strip()
+
+current_user = ContextVar("current_user", default=None)
 
 
 def get_connection():
@@ -29,12 +32,6 @@ def get_connection():
     connection.row_factory = sqlite3.Row
     connection.execute("PRAGMA foreign_keys = ON")
     return connection
-
-
-def execute(connection, query, params=()):
-    if DATABASE_URL:
-        query = query.replace("?", "%s")
-    return connection.execute(query, params)
 
 
 def init_db():
@@ -76,14 +73,6 @@ def init_db():
                 created_at {time_type}
             )
         """)
-        connection.execute("""
-            CREATE INDEX IF NOT EXISTS idx_messages_conversation_id
-            ON messages(conversation_id)
-        """)
-        connection.execute("""
-            CREATE INDEX IF NOT EXISTS idx_conversations_updated_at
-            ON conversations(updated_at DESC)
-        """)
         connection.commit()
     finally:
         connection.close()
@@ -91,9 +80,12 @@ def init_db():
 
 def run(query, params=(), fetch=None):
     """Run one query, save the change and close the connection."""
+    if DATABASE_URL:
+        query = query.replace("?", "%s")
+
     connection = get_connection()
     try:
-        cursor = execute(connection, query, params)
+        cursor = connection.execute(query, params)
         if fetch == "one":
             row = cursor.fetchone()
             result = dict(row) if row else None
@@ -118,58 +110,51 @@ def save_document_record(filename, pages):
 
 def create_conversation(title="New conversation"):
     conversation_id = str(uuid.uuid4())
-    run("INSERT INTO conversations (id, title) VALUES (?, ?)", (conversation_id, title))
+    run("INSERT INTO conversations (id, title, user_id) VALUES (?, ?, ?)",
+        (conversation_id, title, current_user.get()))
     return conversation_id
 
 
 def list_conversations():
     return run(
         "SELECT id, title, document_filename, created_at, updated_at "
-        "FROM conversations ORDER BY updated_at DESC",
-        fetch="all",
-    )
+        "FROM conversations WHERE user_id = ? ORDER BY updated_at DESC",
+        (current_user.get(),), fetch="all")
 
 
 def get_conversation(conversation_id):
-    return run("SELECT * FROM conversations WHERE id = ?", (conversation_id,), fetch="one")
+    return run("SELECT * FROM conversations WHERE id = ? AND user_id = ?",
+               (conversation_id, current_user.get()), fetch="one")
 
 
 def delete_conversation(conversation_id):
-    return run("DELETE FROM conversations WHERE id = ?", (conversation_id,)) > 0
+    return run("DELETE FROM conversations WHERE id = ? AND user_id = ?",
+               (conversation_id, current_user.get())) > 0
 
 
 def get_messages(conversation_id):
     return run(
         "SELECT id, role, content, created_at FROM messages "
         "WHERE conversation_id = ? ORDER BY id ASC",
-        (conversation_id,),
-        fetch="all",
-    )
+        (conversation_id,), fetch="all")
 
 
 def add_message(conversation_id, role, content):
-    run(
-        "INSERT INTO messages (conversation_id, role, content) VALUES (?, ?, ?)",
-        (conversation_id, role, content),
-    )
+    run("INSERT INTO messages (conversation_id, role, content) VALUES (?, ?, ?)",
+        (conversation_id, role, content))
     if role == "user":
         title = content.strip().replace("\n", " ")[:60]
-        run(
-            "UPDATE conversations SET title = ? WHERE id = ? AND title = 'New conversation'",
-            (title or "New conversation", conversation_id),
-        )
-    run(
-        "UPDATE conversations SET updated_at = CURRENT_TIMESTAMP WHERE id = ?",
-        (conversation_id,),
-    )
+        run("UPDATE conversations SET title = ? "
+            "WHERE id = ? AND title = 'New conversation'",
+            (title or "New conversation", conversation_id))
+    run("UPDATE conversations SET updated_at = CURRENT_TIMESTAMP WHERE id = ?",
+        (conversation_id,))
 
 
 def save_conversation_document(conversation_id, filename, context):
-    run(
-        "UPDATE conversations SET document_filename = ?, document_context = ?, "
+    run("UPDATE conversations SET document_filename = ?, document_context = ?, "
         "updated_at = CURRENT_TIMESTAMP WHERE id = ?",
-        (filename, context, conversation_id),
-    )
+        (filename, context, conversation_id))
 
 
 def clear_conversation_document(conversation_id):
